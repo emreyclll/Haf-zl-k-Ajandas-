@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#5D664E">
+    <title>Hıfz-ı Bedil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #FBF9F4; -webkit-tap-highlight-color: transparent; }
+        .serif-title { font-family: 'Playfair Display', serif; }
+        .day-box { min-height: 100px; padding: 10px; border-radius: 16px; border: 1px solid #EBE4D5; background: white; display: flex; flex-direction: column; justify-content: space-between; }
+        .day-box.completed { background-color: #F3F5EE; border-color: #8F9779; opacity: 0.8; }
+        .day-box.active { border: 2.5px solid #5D664E; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .task-text { font-size: 12px; font-weight: 700; color: #4E5440; line-height: 1.3; margin-top: 5px; word-break: break-word; }
+        input[type="checkbox"] { width: 20px; height: 20px; accent-color: #5D664E; }
+    </style>
+</head>
+<body class="pb-40">
+
+    <header class="bg-white/95 backdrop-blur sticky top-0 z-50 border-b border-[#EBE4D5] px-4 py-4">
+        <div class="flex justify-between items-center max-w-xl mx-auto">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-[#5D664E] rounded-xl flex items-center justify-center text-white shadow-lg">
+                    <i data-lucide="book-open"></i>
+                </div>
+                <h1 class="text-xl font-bold serif-title text-[#444C36]">Hıfz-ı Bedil</h1>
+            </div>
+            <button onclick="confirmReset()" class="p-2 text-red-400"><i data-lucide="refresh-ccw" class="w-5 h-5"></i></button>
+        </div>
+    </header>
+
+    <main class="max-w-xl mx-auto px-4 mt-6 space-y-5">
+        
+        <!-- Ayarlar -->
+        <div class="bg-white rounded-3xl p-5 border border-[#EBE4D5] shadow-sm space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold text-[#8E8675] uppercase ml-1">Program</label>
+                    <select id="pSel" onchange="updateSettings()" class="w-full bg-[#FAF8F5] border border-[#E1D8C6] rounded-2xl p-3 text-xs font-bold outline-none">
+                        <option value="6">6 Yıllık Program</option>
+                        <option value="4">4 Yıllık Program</option>
+                        <option value="2">2 Yıllık Program</option>
+                        <option value="1">1 Yıllık (Yoğun)</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold text-[#8E8675] uppercase ml-1">Başlangıç</label>
+                    <select id="jSel" onchange="updateSettings()" class="w-full bg-[#FAF8F5] border border-[#E1D8C6] rounded-2xl p-3 text-xs font-bold outline-none"></select>
+                </div>
+            </div>
+            <div class="flex items-center justify-between pt-4 border-t border-gray-50">
+                <button onclick="changeMonth(-1)" class="w-12 h-12 bg-[#F3EFE6] rounded-2xl flex items-center justify-center active:scale-90 transition-transform"><i data-lucide="chevron-left"></i></button>
+                <div class="text-center">
+                    <span id="mText" class="text-lg font-extrabold text-[#4E5440]">1. Ay</span>
+                    <p id="tPages" class="text-[10px] text-[#8F9779] font-bold uppercase tracking-wider mt-1"></p>
+                </div>
+                <button onclick="changeMonth(1)" class="w-12 h-12 bg-[#F3EFE6] rounded-2xl flex items-center justify-center active:scale-90 transition-transform"><i data-lucide="chevron-right"></i></button>
+            </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="bg-[#5D664E] rounded-3xl p-5 text-white shadow-xl">
+            <div class="flex justify-between items-end mb-3 text-[11px] font-bold uppercase tracking-widest opacity-80">
+                <span>Genel İlerleme</span>
+                <span id="pStat">0 / 600 Sayfa</span>
+            </div>
+            <div class="w-full bg-white/10 rounded-full h-3">
+                <div id="pBar" class="bg-[#E4E9D5] h-3 rounded-full transition-all duration-700" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div id="cal" class="space-y-8"></div>
+    </main>
+
+    <!-- Detay Paneli -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 p-5 rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.08)] z-50 max-w-xl mx-auto">
+        <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-4"></div>
+        <h3 id="selTitle" class="font-bold text-[#4E5440] text-base serif-title mb-3 text-center">1. Hafta - 1. Gün</h3>
+        <div id="tList" class="grid grid-cols-1 gap-2"></div>
+    </div>
+
+    <script>
+        const SPECS = { '6': { t: 74, p: 10, r: true }, '4': { t: 50, p: 15, r: true }, '2': { t: 26, p: 30, r: true }, '1': { t: 12, p: 50, r: false } };
+        let s = { p: '4', j: 1, m: 1, sel: { w: 1, d: 1 }, d: {} };
+
+        function save() { localStorage.setItem('hifz_final_v1', JSON.stringify(s)); updateStats(); }
+        function load() { const saved = localStorage.getItem('hifz_final_v1'); if(saved) s = JSON.parse(saved); }
+
+        function getInfo() {
+            const spec = SPECS[s.p];
+            const isR = spec.r && s.m % 4 === 0;
+            let ezM = 0;
+            for(let i=1; i<s.m; i++) if(!(spec.r && i%4===0)) ezM++;
+            const start = ((s.j-1)*20) + (ezM*spec.p) + 1;
+            let list = [];
+            if(!isR) for(let i=0; i<spec.p; i++) { let n=start+i; list.push(n>600?n-600:n); }
+            return { isR, list };
+        }
+
+        function render() {
+            const cal = document.getElementById('cal');
+            const info = getInfo();
+            cal.innerHTML = '';
+            document.getElementById('mText').textContent = s.m + ". Ay";
+            document.getElementById('tPages').textContent = info.isR ? "GENEL TEKRAR AYI" : `SAYFALAR: ${info.list[0]} - ${info.list[info.list.length-1]}`;
+
+            for(let w=1; w<=4; w++) {
+                const isE = !info.isR && (w===1 || w===3);
+                const div = document.createElement('div');
+                div.innerHTML = `
+                    <div class="flex items-center gap-2 mb-3 ml-1">
+                        <span class="text-[10px] font-extrabold text-[#8F9779] bg-[#E4E9D5] px-2 py-1 rounded-md uppercase tracking-widest">${w}. HAFTA</span>
+                        <span class="text-[10px] font-bold text-gray-400 uppercase">${isE?'Ezber':'Haslama'}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${[1,2,3,4,5,6,7].map(d => {
+                            const id = `${s.p}-${s.m}-${w}-${d}`;
+                            const done = s.d[id];
+                            const active = s.sel.w===w && s.sel.d===d;
+                            return `<div onclick="selDay(${w},${d})" class="day-box ${done?'completed':''} ${active?'active':''}">
+                                <div class="flex justify-between items-start">
+                                    <span class="text-[11px] font-extrabold ${done?'text-[#5D664E]':'text-gray-300'}">${d}. GÜN</span>
+                                    <input type="checkbox" ${done?'checked':''} onchange="toggle('${id}', event)">
+                                </div>
+                                <div class="task-text">${info.isR?'Genel Tekrar':(isE?(d<6?'Yeni Ezber':(d==6?'Pekiştirme':'Haftalık Ders')):(d<7?'Haslama Tekrarı':'Hocaya Teslim'))}</div>
+                            </div>`;
+                        }).join('')}
+                    </div>`;
+                cal.appendChild(div);
+            }
+            renderTasks();
+            lucide.createIcons();
+        }
+
+        function selDay(w,d) { s.sel={w,d}; render(); }
+        function toggle(id, e) { e.stopPropagation(); s.d[id] = !s.d[id]; save(); render(); }
+        function changeMonth(d) { let n=s.m+d; if(n>=1 && n<=SPECS[s.p].t) { s.m=n; save(); render(); } }
+        function updateSettings() { s.p=document.getElementById('pSel').value; s.j=parseInt(document.getElementById('jSel').value); s.m=1; save(); render(); }
+        
+        function renderTasks() {
+            const list = document.getElementById('tList');
+            const info = getInfo();
+            const {w,d} = s.sel;
+            const isE = !info.isR && (w===1 || w===3);
+            document.getElementById('selTitle').textContent = `${w}. Hafta - ${d}. Gün Görevleri`;
+            let tasks = info.isR ? ["Cüzü yüzünden hızlı oku (Hadr okuyuş)", "Hatalı sayfaları işaretle ve tekrar et"] : 
+                       (isE ? (d<6?["Yeni sayfayı 10 kez dinle, 5 kez oku","Sayfayı ezberle ve dünküyle birleştir"]:["Haftanın 5 sayfasını arka arkaya oku","Hocaya/Dinleyiciye hatasız teslim et"]) : ["Bu ayki sayfaları seri tekrar et", "Eski ezberlerden 5 sayfa pişirme yap"]);
+            list.innerHTML = tasks.map(t => `<div class="bg-[#FAF9F5] p-3 rounded-2xl text-[12px] font-bold border border-[#EBE4D5] flex items-center gap-3"><i data-lucide="circle-check" class="w-4 h-4 text-[#8F9779]"></i>${t}</div>`).join('');
+            lucide.createIcons();
+        }
+
+        function updateStats() {
+            const spec = SPECS[s.p];
+            let ezM = 0; for(let i=1; i<=s.m; i++) if(!(spec.r && i%4===0)) ezM++;
+            const comp = Math.min(600, ezM * spec.p);
+            document.getElementById('pStat').textContent = `${comp} / 600 Sayfa`;
+            document.getElementById('pBar').style.width = (comp/6).toFixed(1) + "%";
+        }
+
+        window.onload = () => {
+            const jSel = document.getElementById('jSel');
+            for(let i=1; i<=30; i++) jSel.innerHTML += `<option value="${i}">${i}. Cüzden Başla</option>`;
+            load();
+            document.getElementById('pSel').value = s.p;
+            document.getElementById('jSel').value = s.j;
+            render();
+        };
+
+        function confirmReset() { if(confirm("Tüm ilerlemeniz silinecek, emin misiniz?")) { localStorage.clear(); location.reload(); } }
+    </script>
+</body>
+</html>
